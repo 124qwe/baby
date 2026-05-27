@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>请做出你的选择 ❤️</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #ffeef8 0%, #ffe0f0 50%, #ffd6e8 100%);
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 背景漂浮爱心 */
+        .floating-heart {
+            position: absolute;
+            color: rgba(255, 182, 193, 0.4);
+            font-size: 24px;
+            animation: float 6s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.3; }
+            50% { transform: translateY(-20px) rotate(10deg); opacity: 0.7; }
+        }
+
+        /* 主容器 */
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* 标题 */
+        .title {
+            font-size: 2rem;
+            color: #d63384;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(255, 182, 193, 0.3);
+            font-weight: bold;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        /* ========================
+           表情图片区域（主页面）
+           你需要自己准备 8 张表情图：
+           images/char-0.png（开心）
+           images/char-1.png（疑惑）
+           images/char-2.png ...
+           images/char-7.png（最伤心）
+           然后在下方 JS 的 emotionImages 数组里填入路径
+           ======================== */
+        .character-box {
+            width: 280px;
+            height: 280px;
+            margin: 20px 0;
+            position: relative;
+            border-radius: 20px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.4);
+            box-shadow: 0 8px 32px rgba(255, 182, 193, 0.2);
+            transition: all 0.5s ease;
+        }
+        .character-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+            transition: opacity 0.3s ease;
+        }
+        /* 默认占位提示 */
+        .character-placeholder {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #d63384;
+            font-size: 1rem;
+            pointer-events: none;
+        }
+        .character-placeholder .ph-icon {
+            font-size: 3rem;
+            margin-bottom: 10px;
+            opacity: 0.5;
+        }
+
+        /* 每次点“不要”时图片的伤心抖动（叠加在切换图片上） */
+        .character-box.shake-1 { transform: translateY(3px); }
+        .character-box.shake-2 { transform: translateY(6px); }
+        .character-box.shake-3 { transform: translateY(10px) rotate(-1deg); }
+        .character-box.shake-4 { transform: translateY(14px) rotate(-2deg); }
+        .character-box.shake-5 { transform: translateY(18px) rotate(-3deg); }
+        .character-box.shake-6 { transform: translateY(22px) rotate(-5deg) scale(0.98); }
+        .character-box.shake-7 { transform: translateY(26px) rotate(-7deg) scale(0.96); }
+        .character-box.shake-8 { transform: translateY(30px) rotate(-9deg) scale(0.94); }
+
+        /* 对话框 */
+        .speech-bubble {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: white;
+            padding: 10px 16px;
+            border-radius: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            font-size: 0.9rem;
+            color: #d63384;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.4s ease;
+            white-space: nowrap;
+            z-index: 20;
+            pointer-events: none;
+        }
+        .speech-bubble.show {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 20px;
+            width: 0;
+            height: 0;
+            border-left: 8px solid transparent;
+            border-right: 8px solid transparent;
+            border-top: 8px solid white;
+        }
+
+        /* ========================
+           按钮区域
+           ======================== */
+        .button-area {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            height: 160px;
+            margin-top: 30px;
+        }
+
+        .btn {
+            position: absolute;
+            top: 50%;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+            transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            outline: none;
+            white-space: nowrap;
+            transform-origin: center center;
+        }
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+        .btn:active::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        /* 可以按钮 */
+        .btn-accept {
+            z-index: 10;
+            background: linear-gradient(135deg, #ff6b9d 0%, #ff8fab 100%);
+            color: white;
+            font-size: 1.3rem;
+            padding: 16px 48px;
+        }
+        .btn-accept:hover {
+            box-shadow: 0 10px 30px rgba(255, 107, 157, 0.4);
+        }
+
+        /* 不要按钮 */
+        .btn-reject {
+            z-index: 1;
+            background: white;
+            color: #888;
+            font-size: 1.1rem;
+            padding: 14px 36px;
+        }
+        .btn-reject:hover {
+            background: #f8f8f8;
+        }
+
+        /* ========================
+           成功页面
+           ======================== */
+        .success-page {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #ffd1dc 0%, #ffb7c5 50%, #ff69b4 100%);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 0.8s ease;
+        }
+        .success-page.show {
+            display: flex;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .success-text {
+            font-size: 3rem;
+            color: white;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.2);
+            font-weight: bold;
+            margin-bottom: 30px;
+            animation: bounceIn 1s ease;
+            text-align: center;
+            padding: 0 20px;
+        }
+        @keyframes bounceIn {
+            0% { transform: scale(0); opacity: 0; }
+            50% { transform: scale(1.2); }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* 爱心雨容器 */
+        .success-hearts {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .success-heart {
+            position: absolute;
+            font-size: 30px;
+            animation: heartFly 3s ease-in infinite;
+            opacity: 0;
+        }
+        @keyframes heartFly {
+            0% { transform: translateY(100vh) scale(0.5); opacity: 0; }
+            20% { opacity: 1; }
+            80% { opacity: 1; }
+            100% { transform: translateY(-20vh) scale(1.2); opacity: 0; }
+        }
+
+        /* ========================
+           相拥人物占位区域（成功页面）
+           请把你自己的相拥图放入 images/hug.png
+           然后在下方 JS 的 hugImage 变量里改路径
+           ======================== */
+        .hug-image-box {
+            width: 350px;
+            height: 350px;
+            position: relative;
+            border-radius: 20px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            animation: hugBounce 2s ease-in-out infinite;
+        }
+        .hug-image-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+        @keyframes hugBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+
+        .btn-restart {
+            margin-top: 30px;
+            background: white;
+            color: #ff6b9d;
+            border: none;
+            padding: 12px 32px;
+            border-radius: 30px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+        .btn-restart:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+        }
+
+        /* 响应式 */
+        @media (max-width: 600px) {
+            .title { font-size: 1.5rem; }
+            .character-box { width: 220px; height: 220px; }
+            .success-text { font-size: 2rem; }
+            .hug-image-box { width: 280px; height: 280px; }
+            .btn { font-size: 1rem !important; padding: 12px 28px !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 背景漂浮爱心 -->
+    <div class="floating-hearts" id="floatingHearts"></div>
+
+    <!-- ============================
+         主页面
+         ============================ -->
+    <div class="container" id="mainPage">
+        <h1 class="title">你愿意做我的宝宝吗？</h1>
+
+        <!-- 
+             【表情图片区域】
+             使用方法：
+             1. 在同一目录下新建 images 文件夹
+             2. 放入 8 张递进表情的图片（建议 PNG 带透明底）
+             3. 去下方 <script> 里的 emotionImages 数组改成你的实际路径
+             4. 占位提示会自动消失
+        -->
+        <div class="character-box" id="characterBox">
+            <div class="speech-bubble" id="speechBubble">...</div>
+
+            <!-- 当前表情图（JS 会根据点击次数切换 src） -->
+            <img src="" alt="表情" id="emotionImg">
+
+            <!-- 默认占位提示 -->
+            <div class="character-placeholder" id="charPlaceholder">
+                <div class="ph-icon">🖼️</div>
+                <div>在此放入你的表情图片</div>
+            </div>
+        </div>
+
+        <!-- 按钮区域 -->
+        <div class="button-area" id="buttonArea">
+            <button class="btn btn-reject" id="btnReject">不要</button>
+            <button class="btn btn-accept" id="btnAccept">可以</button>
+        </div>
+    </div>
+
+    <!-- ============================
+         成功页面
+         ============================ -->
+    <div class="success-page" id="successPage">
+        <div class="success-hearts" id="successHearts"></div>
+
+        <div class="success-text">
+            ！！！最喜欢你了宝宝！！<br>
+            ovo❤️
+        </div>
+
+        <!-- 
+             【相拥人物占位区域】
+             使用方法：
+             1. 准备一张相拥/庆祝的图片（建议 PNG 带透明底）
+             2. 放入 images/hug.png
+             3. 去下方 <script> 里的 hugImage 变量改路径
+        -->
+        <div class="hug-image-box" id="hugBox">
+            <img src="" alt="相拥" id="hugImg">
+
+            <!-- 默认占位提示 -->
+            <div class="character-placeholder" id="hugPlaceholder">
+                <div class="ph-icon">🖼️</div>
+                <div>在此放入相拥图片</div>
+            </div>
+        </div>
+
+        <button class="btn-restart" id="btnRestart">再玩一次</button>
+    </div>
+
+    <script>
+        // ============================
+        // 图片配置区 —— 请修改为你的实际图片路径
+        // ============================
+
+        /*
+           emotionImages：8 张递进表情图路径
+           第 0 张 = 初始状态（开心/期待）
+           第 1 张 = 第1次点击“不要”后（疑惑）
+           第 2 张 = 第2次点击后
+           ...
+           第 7 张 = 第7次点击后（最伤心/绝望）
+           第8次点击后“不要”按钮逃出屏幕
+        */
+        const emotionImages = [
+            'images/char-0.png',   // 初始：开心
+            'images/char-1.png',   // 第1次：疑惑
+            'images/char-2.png',   // 第2次：有点失落
+            'images/char-3.png',   // 第3次：难过
+            'images/char-4.gif',   // 第4次：委屈
+            'images/char-5.gif',   // 第5次：哭泣边缘
+            'images/char-6.png',   // 第6次：大哭
+            'images/char-7.png'    // 第7次：绝望/蹲角落
+        ];
+
+        /*
+           hugImage：成功页面相拥图路径
+           点击“可以”后会显示这张大图
+        */
+        const hugImage = 'images/hug.png';
+
+        // ============================
+        // 文案配置
+        // ============================
+        const rejectTexts = [
+            "不要",
+            "你认真的吗？",
+            "你想好了吗？",
+            "可以再考虑一下吗",
+            "不许选这个！",
+            "我会伤心的…",
+            "不可以！",
+            "真的不要吗…"
+        ];
+
+        /*
+           按钮位置配置：
+           - 不要按钮：每次向左逃跑 + 缩小
+           - 可以按钮：向右放大，最终占据中心半屏
+        */
+        const stepConfig = [
+            { accept: { left: 70, scale: 1.0  }, reject: { left: 30, scale: 1.0   } },
+            { accept: { left: 68, scale: 1.4  }, reject: { left: 22, scale: 0.82  } },
+            { accept: { left: 65, scale: 1.9  }, reject: { left: 15, scale: 0.62  } },
+            { accept: { left: 62, scale: 2.6  }, reject: { left: 8,  scale: 0.42  } },
+            { accept: { left: 60, scale: 3.6  }, reject: { left: 2,  scale: 0.26  } },
+            { accept: { left: 58, scale: 5.0  }, reject: { left: -6, scale: 0.15  } },
+            { accept: { left: 55, scale: 7.0  }, reject: { left: -14, scale: 0.08  } },
+            { accept: { left: 50, scale: 10.0 }, reject: { left: -25, scale: 0.03  } },
+        ];
+
+        let rejectCount = 0;
+        const maxRejects = 8;
+
+        // ============================
+        // DOM 引用
+        // ============================
+        const btnReject       = document.getElementById('btnReject');
+        const btnAccept       = document.getElementById('btnAccept');
+        const characterBox    = document.getElementById('characterBox');
+        const emotionImg      = document.getElementById('emotionImg');
+        const charPlaceholder = document.getElementById('charPlaceholder');
+        const speechBubble    = document.getElementById('speechBubble');
+        const mainPage        = document.getElementById('mainPage');
+        const successPage     = document.getElementById('successPage');
+        const btnRestart      = document.getElementById('btnRestart');
+
+        // 成功页面
+        const hugImg          = document.getElementById('hugImg');
+        const hugPlaceholder  = document.getElementById('hugPlaceholder');
+
+        // ============================
+        // 初始化：加载第一张表情 + 成功页相拥图
+        // ============================
+        function initImages() {
+            // 主页面：先显示第 0 张（开心表情）
+            if (emotionImages[0]) {
+                emotionImg.src = emotionImages[0];
+                emotionImg.onload = () => {
+                    charPlaceholder.style.display = 'none';
+                };
+                // 如果路径为空或加载失败，占位提示会保留
+                emotionImg.onerror = () => {
+                    console.warn('表情图加载失败，请检查路径：', emotionImages[0]);
+                };
+            }
+
+            // 成功页面：预加载相拥图（不显示，只准备）
+            if (hugImage) {
+                hugImg.src = hugImage;
+                hugImg.onload = () => {
+                    hugPlaceholder.style.display = 'none';
+                };
+                hugImg.onerror = () => {
+                    console.warn('相拥图加载失败，请检查路径：', hugImage);
+                };
+            }
+        }
+
+        // ============================
+        // 背景漂浮爱心
+        // ============================
+        function initFloatingHearts() {
+            const container = document.getElementById('floatingHearts');
+            for (let i = 0; i < 12; i++) {
+                const heart = document.createElement('div');
+                heart.className = 'floating-heart';
+                heart.innerHTML = '❤️';
+                heart.style.left = Math.random() * 100 + '%';
+                heart.style.top = Math.random() * 100 + '%';
+                heart.style.fontSize = (Math.random() * 20 + 15) + 'px';
+                heart.style.animationDelay = Math.random() * 6 + 's';
+                heart.style.animationDuration = (Math.random() * 4 + 4) + 's';
+                container.appendChild(heart);
+            }
+        }
+
+        // ============================
+        // 切换表情图片
+        // ============================
+        function updateEmotion() {
+            // 根据当前点击次数选择对应图片
+            const imgIndex = Math.min(rejectCount, emotionImages.length - 1);
+            const newSrc = emotionImages[imgIndex];
+
+            if (newSrc) {
+                // 先淡出，再换图，再淡入（更丝滑）
+                emotionImg.style.opacity = '0.6';
+                setTimeout(() => {
+                    emotionImg.src = newSrc;
+                    emotionImg.onload = () => {
+                        emotionImg.style.opacity = '1';
+                        charPlaceholder.style.display = 'none';
+                    };
+                }, 150);
+            }
+        }
+
+        // ============================
+        // 更新按钮位置与尺寸
+        // ============================
+        function updateButtons() {
+            const idx = Math.min(rejectCount, stepConfig.length - 1);
+            const cfg = stepConfig[idx];
+
+            // 不要按钮：向左逃跑 + 缩小
+            btnReject.style.left      = cfg.reject.left + '%';
+            btnReject.style.transform = `translate(-50%, -50%) scale(${cfg.reject.scale})`;
+
+            // 可以按钮：向中间放大
+            btnAccept.style.left      = cfg.accept.left + '%';
+            btnAccept.style.transform = `translate(-50%, -50%) scale(${cfg.accept.scale})`;
+
+            // 不要按钮后期渐渐透明
+            if (rejectCount >= 5) {
+                btnReject.style.opacity = Math.max(0.15, 0.6 - (rejectCount - 5) * 0.12);
+            } else {
+                btnReject.style.opacity = '1';
+            }
+        }
+
+        // ============================
+        // 图片区域抖动
+        // ============================
+        function updateCharacterBox() {
+            const cls = 'shake-' + Math.min(rejectCount, 8);
+            characterBox.className = 'character-box ' + cls;
+        }
+
+        // ============================
+        // 气泡对话
+        // ============================
+        function showBubble(text) {
+            speechBubble.textContent = text;
+            speechBubble.classList.add('show');
+            setTimeout(() => speechBubble.classList.remove('show'), 2000);
+        }
+
+        // ============================
+        // 事件：点击“不要”
+        // ============================
+        btnReject.addEventListener('click', () => {
+            if (rejectCount >= maxRejects) return;
+
+            rejectCount++;
+
+            // 1. 切换表情图（核心新增功能）
+            updateEmotion();
+
+            // 2. 更新按钮位置+大小
+            updateButtons();
+            updateCharacterBox();
+
+            // 3. 更新“不要”按钮文案
+            const textIdx = Math.min(rejectCount, rejectTexts.length - 1);
+            btnReject.textContent = rejectTexts[textIdx];
+
+            // 4. 人物气泡提示
+            const bubbleTexts = [
+                "别这样嘛…",
+                "再想想？",
+                "我会乖乖的哦",
+                "呜呜…",
+                "心好痛",
+                "求求你了",
+                "最后机会了…"
+            ];
+            if (rejectCount <= 7) {
+                showBubble(bubbleTexts[rejectCount - 1]);
+            }
+        });
+
+        // ============================
+        // 事件：点击“可以”
+        // ============================
+        btnAccept.addEventListener('click', () => {
+            mainPage.style.display = 'none';
+            successPage.classList.add('show');
+            initSuccessHearts();
+        });
+
+        // ============================
+        // 成功页面：爱心雨
+        // ============================
+        function initSuccessHearts() {
+            const container = document.getElementById('successHearts');
+            const symbols = ['❤️', '💖', '💕', '💗', '💓', '💝'];
+
+            for (let i = 0; i < 30; i++) {
+                setTimeout(() => {
+                    const heart = document.createElement('div');
+                    heart.className = 'success-heart';
+                    heart.innerHTML = symbols[Math.floor(Math.random() * symbols.length)];
+                    heart.style.left = Math.random() * 100 + '%';
+                    heart.style.fontSize = (Math.random() * 25 + 20) + 'px';
+                    heart.style.animationDuration = (Math.random() * 2 + 2.5) + 's';
+                    container.appendChild(heart);
+                    setTimeout(() => heart.remove(), 4000);
+                }, i * 200);
+            }
+
+            setInterval(() => {
+                const heart = document.createElement('div');
+                heart.className = 'success-heart';
+                heart.innerHTML = symbols[Math.floor(Math.random() * symbols.length)];
+                heart.style.left = Math.random() * 100 + '%';
+                heart.style.fontSize = (Math.random() * 25 + 20) + 'px';
+                heart.style.animationDuration = (Math.random() * 2 + 2.5) + 's';
+                container.appendChild(heart);
+                setTimeout(() => heart.remove(), 4000);
+            }, 800);
+        }
+
+        // ============================
+        // 事件：重新开始
+        // ============================
+        btnRestart.addEventListener('click', () => {
+            location.reload();
+        });
+
+        // ============================
+        // 启动
+        // ============================
+        initImages();
+        initFloatingHearts();
+        updateButtons();
+    </script>
+</body>
+</html>
